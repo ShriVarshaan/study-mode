@@ -2,7 +2,6 @@
 
 export const MINUTE = 60_000;
 export const DAY = 24 * 60 * MINUTE;
-export const MAX_SESSION = DAY;
 
 /** "HH:MM" -> Date on the same calendar day as `base`. */
 function atTime(base, hhmm) {
@@ -16,30 +15,19 @@ function atTime(base, hhmm) {
 }
 
 /**
- * Turn the popup's start/end "HH:MM" strings into epoch ms.
- * - A start time within the last minute (or the current minute) means "now".
- * - A start time further in the past means that time tomorrow.
- * - An end time before the start rolls over to the next day (overnight session).
- * - An end time equal to the start is rejected: it would silently mean a 24-hour session.
- * Returns { start, end } or { error }.
+ * A session always starts now and ends at a clock time later today.
+ * `endHHMM` is the popup's "HH:MM" end time. Returns { start, end } (epoch ms) or { error }.
  */
-export function resolveSession(startHHMM, endHHMM, now = Date.now()) {
-  let start = atTime(now, startHHMM);
-  if (!start) return { error: "Pick a start time." };
-  if (start.getTime() < now - MINUTE) start.setDate(start.getDate() + 1);
-  const startMs = Math.max(start.getTime(), now);
-
-  const end = atTime(start, endHHMM);
+export function resolveSession(endHHMM, now = Date.now()) {
+  const end = atTime(now, endHHMM);
   if (!end) return { error: "Pick an end time." };
-  if (end.getHours() === start.getHours() && end.getMinutes() === start.getMinutes()) {
-    return { error: "The end time is the same as the start time." };
-  }
-  while (end.getTime() <= startMs) end.setDate(end.getDate() + 1);
-  const endMs = end.getTime();
+  if (end.getTime() <= now) return { error: "Pick an end time later today." };
+  return { start: now, end: end.getTime() };
+}
 
-  if (endMs - startMs < MINUTE) return { error: "A session must be at least a minute long." };
-  if (endMs - startMs > MAX_SESSION) return { error: "A session can't be longer than 24 hours." };
-  return { start: startMs, end: endMs };
+/** True if `end` is a valid end for a session starting at `now`: later, on the same local day. */
+export function isValidEnd(end, now = Date.now()) {
+  return Number.isFinite(end) && end > now && dayKey(end) === dayKey(now);
 }
 
 /** Local-date key "YYYY-MM-DD". */

@@ -1,46 +1,40 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { resolveSession, minutesByDay, formatMinutes, formatCountdown, MINUTE } from "../extension/lib/time.js";
+import { resolveSession, isValidEnd, minutesByDay, formatMinutes, formatCountdown, MINUTE } from "../extension/lib/time.js";
 
 const at = (y, mo, d, h = 0, mi = 0, s = 0) => new Date(y, mo - 1, d, h, mi, s).getTime();
 
-test("resolveSession: start in current minute means now", () => {
+test("resolveSession: starts now, ends at the picked time today", () => {
   const now = at(2026, 11, 28, 14, 30, 25);
-  const r = resolveSession("14:30", "15:30", now);
+  const r = resolveSession("15:30", now);
   assert.equal(r.start, now);
   assert.equal(r.end, at(2026, 11, 28, 15, 30));
 });
 
-test("resolveSession: later start today", () => {
-  const now = at(2026, 11, 28, 9, 0);
-  const r = resolveSession("13:00", "15:00", now);
-  assert.equal(r.start, at(2026, 11, 28, 13, 0));
-  assert.equal(r.end, at(2026, 11, 28, 15, 0));
+test("resolveSession: end time earlier today (or this minute) is an error, never tomorrow", () => {
+  const now = at(2026, 11, 28, 22, 0, 10);
+  assert.ok(resolveSession("01:30", now).error);
+  assert.ok(resolveSession("22:00", now).error);
+  assert.ok(resolveSession("21:59", now).error);
 });
 
-test("resolveSession: past start means tomorrow", () => {
-  const now = at(2026, 11, 28, 22, 0);
-  const r = resolveSession("08:00", "10:00", now);
-  assert.equal(r.start, at(2026, 11, 29, 8, 0));
-  assert.equal(r.end, at(2026, 11, 29, 10, 0));
-});
-
-test("resolveSession: overnight session", () => {
-  const now = at(2026, 11, 28, 22, 0);
-  const r = resolveSession("22:00", "01:30", now);
-  assert.equal(r.start, now);
-  assert.equal(r.end, at(2026, 11, 29, 1, 30));
-});
-
-test("resolveSession: end equal to start is an error, not a 24h session", () => {
-  const now = at(2026, 11, 28, 10, 58, 53);
-  assert.ok(resolveSession("10:58", "10:58", now).error);
-  assert.ok(resolveSession("08:00", "08:00", now).error);
+test("resolveSession: latest end is 23:59 today", () => {
+  const now = at(2026, 11, 28, 23, 0);
+  assert.equal(resolveSession("23:59", now).end, at(2026, 11, 28, 23, 59));
 });
 
 test("resolveSession: bad input", () => {
-  assert.ok(resolveSession("", "10:00").error);
-  assert.ok(resolveSession("10:00", "nope").error);
+  assert.ok(resolveSession("").error);
+  assert.ok(resolveSession("nope").error);
+  assert.ok(resolveSession("24:00").error);
+});
+
+test("isValidEnd: later the same day only", () => {
+  const now = at(2026, 11, 28, 23, 58);
+  assert.ok(isValidEnd(at(2026, 11, 28, 23, 59), now));
+  assert.ok(!isValidEnd(at(2026, 11, 29, 0, 30), now));
+  assert.ok(!isValidEnd(at(2026, 11, 28, 23, 0), now));
+  assert.ok(!isValidEnd(NaN, now));
 });
 
 test("minutesByDay: empty history", () => {

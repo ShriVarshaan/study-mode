@@ -3,7 +3,7 @@
 A Chrome extension that blocks distracting sites during study sessions you schedule, and tracks how long you study each day.
 
 - **Block list.** Choose which sites to block in Settings. Subdomains are blocked too.
-- **Scheduled sessions.** Pick a start and end time in the popup. Once a session starts there is no stop button. You can add sites during a session but you can't remove any.
+- **Sessions until a time of day.** Pick an end time later today in the popup and confirm. The session starts right away and there is no stop button. You can add sites during a session but you can't remove any.
 - **Lock.** With the Windows helper installed, the block is enforced by Chrome policy. Disabling or removing the extension doesn't lift it, and `chrome://extensions` can't be opened until the session ends.
 - **Stats.** Today, last 7 days, current streak, a minutes-per-day bar chart, and a GitHub-style heatmap of the days you studied over the past year.
 - **Private.** Everything is stored on your device (`chrome.storage.local`, plus a registry key and a state file for the helper). There's no account, no server and no network requests.
@@ -42,12 +42,13 @@ To remove the helper, run `C:\Program Files\StudyMode\uninstall.ps1` as administ
 
 ## How a session works
 
-1. You pick a start and end time. If the start is in the current minute, the session starts now. If it's earlier in the day, it means tomorrow. If the end is before the start, the session runs past midnight. Sessions can last up to 24 hours.
-2. At the start time the extension adds `declarativeNetRequest` rules that redirect blocked sites to a countdown page, and redirects any tabs that already have them open.
-3. If the helper is installed, the extension asks it to lock. The helper writes your sites plus `chrome://extensions` into Chrome's `URLBlocklist` policy, then registers a **StudyMode Unlock** scheduled task for the end time.
-4. At the end time the extension removes its rules and saves the session to your history, and the scheduled task removes the policy entries. If the PC was off at the end time, the task runs at your next logon instead.
+1. You pick an end time in the popup. It must be later today (up to 23:59). The session always starts now.
+2. Clicking **Start studying** shows how long your sites will be blocked and until when. Nothing is blocked until you click **Confirm**.
+3. The extension adds `declarativeNetRequest` rules that redirect blocked sites to a countdown page, and redirects any tabs that already have them open.
+4. If the helper is installed, the extension asks it to lock. The helper writes your sites plus `chrome://extensions` into Chrome's `URLBlocklist` policy, then registers a **StudyMode Unlock** scheduled task.
+5. At the end time the extension removes its rules and saves the session to your history, and the scheduled task removes the policy entries.
 
-A session that's scheduled but hasn't started yet can still be cancelled from the popup.
+Sessions follow the clock, not time spent at the computer. If you close the laptop or quit Chrome and come back before the end time, your sites are still blocked. If you come back after it, they're unblocked: Chrome's missed alarms fire on wake, and the helper's task runs on wake, at logon and when you unlock Windows.
 
 ### What counts as study time
 

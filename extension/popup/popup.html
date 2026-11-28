@@ -12,19 +12,23 @@
     <button id="openSettings" class="link" type="button">Settings &amp; stats</button>
   </header>
 
-  <!-- No session: pick times -->
+  <!-- No session: pick an end time (sessions always start now) -->
   <form id="startForm" class="hidden">
     <div class="times">
-      <label>Start
-        <input id="startTime" type="time" required>
-      </label>
       <label>End
         <input id="endTime" type="time" required>
       </label>
     </div>
     <p id="summary" class="muted small"></p>
     <p id="error" class="error hidden" role="alert"></p>
-    <button class="primary wide" type="submit">Start studying</button>
+    <button id="startBtn" class="primary wide" type="submit">Start studying</button>
+    <div id="confirmBox" class="confirm hidden">
+      <p id="confirmText" class="small"></p>
+      <div class="confirm-actions">
+        <button id="backBtn" type="button">Back</button>
+        <button id="confirmBtn" class="primary" type="button">Confirm</button>
+      </div>
+    </div>
     <p class="muted small">You won't be able to stop a session once it starts.</p>
   </form>
 
@@ -37,7 +41,6 @@
       <summary id="siteCount"></summary>
       <ul id="siteList"></ul>
     </details>
-    <button id="cancelBtn" class="wide hidden" type="button">Cancel scheduled session</button>
   </section>
 
   <div id="helperNotice" class="notice hidden"></div>

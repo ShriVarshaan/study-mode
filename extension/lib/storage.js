@@ -1,6 +1,6 @@
 // Thin wrappers over chrome.storage.local. Everything lives on this device only.
 //   sites:   string[]                      blocked domains
-//   session: { start, end, sites } | null  active or scheduled session (epoch ms)
+//   session: { start, end, sites } | null  running session (epoch ms)
 //   history: { start, end }[]              finished sessions
 
 export async function getState() {

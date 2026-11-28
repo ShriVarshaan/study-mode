@@ -53,8 +53,13 @@ function Register-UnlockTask([int64]$endMs) {
   $script = Join-Path $Script:InstallDir 'unlock.ps1'
   $action = New-ScheduledTaskAction -Execute 'powershell.exe' `
     -Argument "-NoProfile -NonInteractive -WindowStyle Hidden -ExecutionPolicy Bypass -File `"$script`""
-  # Once at the end time, plus at every logon in case the PC was off when the session ended.
-  $triggers = @((New-ScheduledTaskTrigger -Once -At $at), (New-ScheduledTaskTrigger -AtLogOn -User "$env:USERDOMAIN\$env:USERNAME"))
+  # Once at the end time (run on wake if the PC slept through it), plus at every logon and every
+  # unlock of the Windows lock screen, so opening the laptop after the end time lifts the block.
+  # unlock.ps1 does nothing before the end time.
+  $user = "$env:USERDOMAIN\$env:USERNAME"
+  $unlockClass = Get-CimClass -Namespace 'Root/Microsoft/Windows/TaskScheduler' -ClassName 'MSFT_TaskSessionStateChangeTrigger'
+  $onUnlock = New-CimInstance -CimClass $unlockClass -ClientOnly -Property @{ StateChange = 8; UserId = $user }  # 8 = session unlock
+  $triggers = @((New-ScheduledTaskTrigger -Once -At $at), (New-ScheduledTaskTrigger -AtLogOn -User $user), $onUnlock)
   $settings = New-ScheduledTaskSettingsSet -StartWhenAvailable -AllowStartIfOnBatteries -DontStopIfGoingOnBatteries
   Register-ScheduledTask -TaskName $Script:TaskName -Action $action -Trigger $triggers -Settings $settings -Force | Out-Null
 }

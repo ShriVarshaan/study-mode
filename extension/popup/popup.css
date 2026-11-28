@@ -15,6 +15,7 @@ form { display: grid; gap: 10px; }
 details { text-align: left; font-size: 12px; margin-top: 4px; }
 details summary { cursor: pointer; color: var(--muted); }
 details ul { margin: 6px 0 0; padding-left: 18px; }
-#cancelBtn { margin-top: 6px; }
+#confirmText { margin: 0 0 8px; }
+.confirm-actions { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
 footer { display: flex; justify-content: space-between; align-items: baseline; border-top: 1px solid var(--border); padding-top: 10px; }
 footer strong { font-variant-numeric: tabular-nums; }

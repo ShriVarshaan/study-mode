@@ -1,11 +1,10 @@
 // Study Mode service worker: owns the session lifecycle and the blocking rules.
 import { getState, setSites, setSession, appendHistory, isLocked } from "./lib/storage.js";
 import { mergeSites } from "./lib/sites.js";
-import { resolveSession } from "./lib/time.js";
+import { isValidEnd } from "./lib/time.js";
 
 const RULE_PAGE = 1;   // redirect top-level navigations to the blocked page
 const RULE_FRAME = 2;  // block embedded frames from blocked sites
-const ALARM_START = "session-start";
 const ALARM_END = "session-end";
 const ALARM_HEARTBEAT = "heartbeat";
 const BLOCKED_PAGE = "/blocked/blocked.html";
@@ -51,6 +50,9 @@ async function redirectOpenTabs(sites) {
 }
 
 // ---------- session lifecycle ----------
+// A session runs from the moment it's confirmed until a clock time later that day. Everything is
+// decided by comparing the clock with session.end, so sleep, a closed lid or a closed browser
+// don't matter: on wake, if the end time is still ahead the block stays, otherwise it's lifted.
 
 let syncing = Promise.resolve();
 /** Bring rules, alarms and storage in line with the saved session. Serialised. */
@@ -66,7 +68,6 @@ async function doSync() {
   if (session && now >= session.end) {
     await appendHistory({ start: session.start, end: session.end });
     await setSession(null);
-    await chrome.alarms.clear(ALARM_START);
     await chrome.alarms.clear(ALARM_END);
     await applyRules([]);
     await onSessionEnded(session);
@@ -82,11 +83,12 @@ async function doSync() {
     return;
   }
 
-  // Scheduled for later, or no session at all.
+  // No session.
   await applyRules([]);
-  if (session && !(await chrome.alarms.get(ALARM_START))) {
-    chrome.alarms.create(ALARM_START, { when: session.start });
-  }
+  // The helper still says locked although its end time has passed (e.g. the unlock call failed
+  // or the PC slept through it): ask again. It refuses anything before its own end time.
+  const { helper } = await chrome.storage.local.get("helper");
+  if (helper?.locked && helper.end && now >= helper.end) await callHelper({ cmd: "unlock" });
 }
 
 // ---------- Windows lock helper (native messaging) ----------
@@ -122,38 +124,25 @@ async function onSessionEnded(_session) {
   await callHelper({ cmd: "unlock" });
 }
 
-async function startSession(startHHMM, endHHMM) {
+/** Start a session now, ending at `end` (epoch ms), which must be later today. */
+async function startSession(end) {
   const { sites, session } = await getState();
-  if (session) return { error: "A session is already scheduled or running." };
+  if (session) return { error: "A session is already running." };
   if (!sites.length) return { error: "Add at least one site to block in Settings first." };
-  const times = resolveSession(startHHMM, endHHMM);
-  if (times.error) return times;
-  const next = { start: times.start, end: times.end, sites };
+  const now = Date.now();
+  if (!isValidEnd(end, now)) return { error: "Pick an end time later today." };
+  const next = { start: now, end, sites };
   await setSession(next);
   chrome.alarms.create(ALARM_END, { when: next.end });
-  if (next.start > Date.now()) chrome.alarms.create(ALARM_START, { when: next.start });
   await sync();
   return { ok: true, session: next };
-}
-
-/** Only a session that hasn't started yet can be cancelled. */
-async function cancelScheduled() {
-  const { session } = await getState();
-  if (!session) return { ok: true };
-  if (Date.now() >= session.start) return { error: "A running session can't be stopped." };
-  await setSession(null);
-  await chrome.alarms.clear(ALARM_START);
-  await chrome.alarms.clear(ALARM_END);
-  await sync();
-  return { ok: true };
 }
 
 // ---------- listeners ----------
 
 chrome.runtime.onMessage.addListener((msg, _sender, sendResponse) => {
   const handlers = {
-    startSession: () => startSession(msg.start, msg.end),
-    cancelScheduled: () => cancelScheduled(),
+    startSession: () => startSession(Number(msg.end)),
     checkHelper: () => callHelper({ cmd: "ping" }),
   };
   const handler = handlers[msg?.type];
@@ -162,6 +151,7 @@ chrome.runtime.onMessage.addListener((msg, _sender, sendResponse) => {
   return true; // async response
 });
 
+// Alarms missed while the computer slept fire on wake; the heartbeat re-checks every minute too.
 chrome.alarms.onAlarm.addListener(() => sync());
 
 // While locked, the site list may only grow: put back anything removed and block anything added.

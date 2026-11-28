@@ -1,42 +1,63 @@
-import { getState, isLocked } from "../lib/storage.js";
+import { getState } from "../lib/storage.js";
 import { resolveSession, minutesByDay, dayKey, formatMinutes, formatCountdown } from "../lib/time.js";
 
 const $ = (id) => document.getElementById(id);
-const form = $("startForm"), startInput = $("startTime"), endInput = $("endTime");
+const form = $("startForm"), endInput = $("endTime");
 const view = $("sessionView");
 
 const hhmm = (d) => `${String(d.getHours()).padStart(2, "0")}:${String(d.getMinutes()).padStart(2, "0")}`;
 const clock = (ms) => new Date(ms).toLocaleTimeString([], { hour: "numeric", minute: "2-digit" });
 const dayWord = (ms) => (dayKey(ms) === dayKey(Date.now()) ? "today" : "tomorrow");
+const duration = (ms) => formatMinutes(Math.ceil(ms / 60_000 - 0.01));
 
-// Defaults: start now, end in an hour.
+// Sessions start now. Default end: an hour from now, capped at 23:59 today.
 const now = new Date();
-startInput.value = hhmm(now);
-endInput.value = hhmm(new Date(now.getTime() + 60 * 60_000));
+const defaultEnd = new Date(Math.min(now.getTime() + 60 * 60_000, new Date(now).setHours(23, 59, 0, 0)));
+endInput.value = hhmm(defaultEnd);
 
 function updateSummary() {
-  const r = resolveSession(startInput.value, endInput.value);
-  $("summary").textContent = r.error ? "" :
-    `${formatMinutes(Math.ceil((r.end - r.start) / 60_000 - 0.01))}, ${r.start <= Date.now() + 1000 ? "starting now" : `from ${clock(r.start)} ${dayWord(r.start)}`} until ${clock(r.end)} ${dayWord(r.end)}.`;
+  const r = resolveSession(endInput.value);
+  $("summary").textContent = r.error || `${duration(r.end - r.start)}, starting now until ${clock(r.end)}.`;
 }
-startInput.addEventListener("input", updateSummary);
-endInput.addEventListener("input", updateSummary);
+endInput.addEventListener("input", () => { showConfirm(null); updateSummary(); });
 
 function showError(text) {
   $("error").textContent = text || "";
   $("error").classList.toggle("hidden", !text);
 }
 
-form.addEventListener("submit", async (e) => {
+// Two-step start: "Start studying" asks for confirmation, "Confirm" starts the session.
+// `pendingEnd` is the end time (epoch ms) the user is being asked to confirm.
+let pendingEnd = null;
+function showConfirm(end) {
+  pendingEnd = end;
+  $("confirmBox").classList.toggle("hidden", end == null);
+  $("startBtn").classList.toggle("hidden", end != null);
+  endInput.disabled = end != null;
+  updateConfirmText();
+}
+function updateConfirmText() {
+  if (pendingEnd == null) return;
+  const left = pendingEnd - Date.now();
+  if (left <= 0) { showConfirm(null); updateSummary(); return; }
+  $("confirmText").textContent =
+    `Your sites will be blocked for ${duration(left)}, from now until ${clock(pendingEnd)}. You won't be able to stop it early.`;
+}
+
+form.addEventListener("submit", (e) => {
   e.preventDefault();
   showError("");
-  const res = await chrome.runtime.sendMessage({ type: "startSession", start: startInput.value, end: endInput.value });
-  if (res?.error) showError(res.error);
-  render();
+  const r = resolveSession(endInput.value);
+  if (r.error) return showError(r.error);
+  showConfirm(r.end);
 });
 
-$("cancelBtn").addEventListener("click", async () => {
-  const res = await chrome.runtime.sendMessage({ type: "cancelScheduled" });
+$("backBtn").addEventListener("click", () => showConfirm(null));
+
+$("confirmBtn").addEventListener("click", async () => {
+  const end = pendingEnd;
+  showConfirm(null);
+  const res = await chrome.runtime.sendMessage({ type: "startSession", end });
   if (res?.error) showError(res.error);
   render();
 });
@@ -51,10 +72,8 @@ async function render() {
   view.classList.toggle("hidden", !session);
   if (!session) updateSummary();
   else {
-    const locked = isLocked(session);
-    $("sessionLabel").textContent = locked ? "Studying · ends in" : "Session starts in";
+    $("sessionLabel").textContent = "Studying · ends in";
     $("sessionRange").textContent = `${clock(session.start)} – ${clock(session.end)}`;
-    $("cancelBtn").classList.toggle("hidden", locked);
     $("siteCount").textContent = `${session.sites.length} site${session.sites.length === 1 ? "" : "s"} blocked`;
     $("siteList").replaceChildren(...session.sites.map((s) => {
       const li = document.createElement("li");
@@ -84,7 +103,9 @@ function tick() {
   const t = Date.now();
   if (session) {
     if (t >= session.end) return render(); // background will move it to history
-    $("countdown").textContent = formatCountdown((isLocked(session, t) ? session.end : session.start) - t);
+    $("countdown").textContent = formatCountdown(session.end - t);
+  } else {
+    updateConfirmText();
   }
   const all = session ? [...history, session] : history;
   $("today").textContent = formatMinutes(minutesByDay(all, t)[dayKey(t)] || 0);
