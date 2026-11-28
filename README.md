@@ -1,5 +1,87 @@
 # Study Mode
 
-A Chrome extension that blocks distracting sites during study sessions you schedule, and tracks how long you study each day. Everything is stored locally on your device: no account, no server.
+A Chrome extension that blocks distracting sites during study sessions you schedule, and tracks how long you study each day.
 
-Full install and usage instructions are coming in a later commit.
+- **Block list.** Choose which sites to block in Settings. Subdomains are blocked too.
+- **Scheduled sessions.** Pick a start and end time in the popup. Once a session starts there is no stop button. You can add sites during a session but you can't remove any.
+- **Lock.** With the Windows helper installed, the block is enforced by Chrome policy. Disabling or removing the extension doesn't lift it, and `chrome://extensions` can't be opened until the session ends.
+- **Stats.** Today, last 7 days, current streak, a minutes-per-day bar chart, and a GitHub-style heatmap of the days you studied over the past year.
+- **Private.** Everything is stored on your device (`chrome.storage.local`, plus a registry key and a state file for the helper). There's no account, no server and no network requests.
+
+## Install
+
+### 1. Load the extension
+
+1. Open `chrome://extensions` and turn on **Developer mode** (top right).
+2. Click **Load unpacked** and select the `extension/` folder of this repo.
+3. Pin Study Mode from the puzzle-piece menu so the popup is one click away.
+
+The extension's ID is always `ocbphdcahkadnijgmlncceaklpdjjpkk` because the manifest carries a fixed `key`. The helper only talks to that ID.
+
+### 2. Install the lock helper (Windows, recommended)
+
+Without the helper, the extension still blocks sites, but it can be switched off from Chrome's menu. To make sessions impossible to quit early:
+
+1. Open PowerShell with **Run as administrator**.
+2. Run:
+   ```powershell
+   powershell -ExecutionPolicy Bypass -File "C:\path\to\study-mode\native-host\install.ps1"
+   ```
+3. Restart Chrome. The "Lock helper not installed" warning in the popup should go away.
+
+The installer does four things:
+
+| What | Where |
+|---|---|
+| Copies the helper scripts | `C:\Program Files\StudyMode` |
+| Registers the native messaging host `com.studymode.lock` | `HKLM\SOFTWARE\Google\Chrome\NativeMessagingHosts` |
+| Creates Chrome's `URLBlocklist` policy key and lets your account edit it | `HKLM\SOFTWARE\Policies\Google\Chrome\URLBlocklist` |
+| Creates the lock state folder | `C:\ProgramData\StudyMode` |
+
+To remove the helper, run `C:\Program Files\StudyMode\uninstall.ps1` as administrator. It refuses while a session is running.
+
+## How a session works
+
+1. You pick a start and end time. If the start is in the current minute, the session starts now. If it's earlier in the day, it means tomorrow. If the end is before the start, the session runs past midnight. Sessions can last up to 24 hours.
+2. At the start time the extension adds `declarativeNetRequest` rules that redirect blocked sites to a countdown page, and redirects any tabs that already have them open.
+3. If the helper is installed, the extension asks it to lock. The helper writes your sites plus `chrome://extensions` into Chrome's `URLBlocklist` policy, then registers a **StudyMode Unlock** scheduled task for the end time.
+4. At the end time the extension removes its rules and saves the session to your history, and the scheduled task removes the policy entries. If the PC was off at the end time, the task runs at your next logon instead.
+
+A session that's scheduled but hasn't started yet can still be cancelled from the popup.
+
+### What counts as study time
+
+Every minute inside a session counts, whatever tab is open. A session that runs past midnight is split between the two days.
+
+## Limits
+
+No browser extension can fully stop someone who has administrator rights on their own PC. Study Mode makes quitting a session hard, not impossible:
+
+- **"Remove from Chrome" in the toolbar menu still works.** Chrome only honours force-install policies for Chrome Web Store extensions on PCs that aren't joined to a domain. With the helper installed, your sites stay blocked and `chrome://extensions` stays locked until the session ends. But removing the extension also deletes its local data, including your study history.
+- **A Windows administrator can edit the registry or delete the scheduled task.** The helper refuses to unlock early, but it can't stop you editing its files or registry keys by hand.
+- **Other browsers aren't covered.** The policy applies to Google Chrome only.
+- While policy entries are present, Chrome shows "Managed by your organization". This is expected and disappears once the policy is empty.
+
+## Development
+
+```bash
+npm test      # unit tests for time/site helpers (Node 18+, no dependencies)
+npm run icons # regenerate extension/icons/*.png
+```
+
+```
+extension/
+  manifest.json        MV3 manifest (fixed key → stable extension ID)
+  background.js        session lifecycle, blocking rules, alarms, helper bridge
+  lib/                 storage, time and site helpers (time/site ones are pure + tested)
+  popup/               start/end time picker and countdown
+  options/             blocked-sites editor and stats (charts.js draws the SVG charts)
+  blocked/             page shown in place of a blocked site
+native-host/
+  install.ps1          one-time admin install
+  host.bat, host.ps1   native messaging host (lock / unlock / status)
+  common.ps1           policy, state and scheduled-task logic
+  unlock.ps1           run by the scheduled task at the end time
+  uninstall.ps1        removes the helper (refuses during a session)
+tests/                 node --test suites
+```
