@@ -1,0 +1,20 @@
+{
+  "manifest_version": 3,
+  "name": "Study Mode",
+  "version": "1.0.0",
+  "description": "Block distracting sites during study sessions and track how long you study. Everything stays on your device.",
+  "key": "MIIBIjANBgkqhkiG9w0BAQEFAAOCAQ8AMIIBCgKCAQEA1p6KRmGr3H4A2XVH+WbF9i2McQ3DnnpPPsCMORNXvo9VW1DGmyA/uqrRWrVp7UsHrmqLiG8C+rnd7P+0RFJABQtlPCF/sHnhM5lhlAaRQ2mKw+6H6D/ohEIoRDimynKicwBUSREJAwQChp/yhqTDBfRskGjhHBe/UUSs1KfHEz74UKn4vm0l+Bgc/SLahfWsBzB8CInRTrsJLtmYVogOi0IRdK6AHTmLcG/719EsqMK4L4LXbw7yRwwzHg7yqlQ4Foui0fVSD038bpD4QEl5t8mBsGD5oHk/Yxw9fQ415j2n5cBjN8brPFFO7lUQR7BU7f1bPj0f4lALlBmsUfXaVwIDAQAB",
+  "permissions": ["storage", "alarms", "declarativeNetRequest", "tabs", "nativeMessaging"],
+  "host_permissions": ["<all_urls>"],
+  "background": { "service_worker": "background.js", "type": "module" },
+  "action": {
+    "default_popup": "popup/popup.html",
+    "default_title": "Study Mode",
+    "default_icon": { "16": "icons/icon16.png", "32": "icons/icon32.png", "48": "icons/icon48.png" }
+  },
+  "options_ui": { "page": "options/options.html", "open_in_tab": true },
+  "icons": { "16": "icons/icon16.png", "32": "icons/icon32.png", "48": "icons/icon48.png", "128": "icons/icon128.png" },
+  "web_accessible_resources": [
+    { "resources": ["blocked/blocked.html", "blocked/blocked.js", "blocked/blocked.css"], "matches": ["<all_urls>"] }
+  ]
+}
