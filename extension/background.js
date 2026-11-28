@@ -39,13 +39,18 @@ async function applyRules(sites) {
   await chrome.declarativeNetRequest.updateDynamicRules({ removeRuleIds, addRules });
 }
 
+function isBlockedUrl(url, sites) {
+  let u;
+  try { u = new URL(url || ""); } catch { return false; }
+  if (u.protocol !== "http:" && u.protocol !== "https:") return false;
+  return sites.some((s) => u.hostname === s || u.hostname.endsWith("." + s));
+}
+
 // Tabs that were already open on a blocked site when the session started.
 async function redirectOpenTabs(sites) {
   const tabs = await chrome.tabs.query({});
   for (const tab of tabs) {
-    let host;
-    try { host = new URL(tab.url || "").hostname; } catch { continue; }
-    if (sites.some((s) => host === s || host.endsWith("." + s))) {
+    if (isBlockedUrl(tab.url, sites)) {
       chrome.tabs.update(tab.id, { url: blockedUrl(tab.url) }).catch(() => {});
     }
   }
@@ -229,14 +234,22 @@ async function guardLists(oldLists, newLists) {
   }
 }
 
-// Keep users away from chrome://extensions while a session runs (backup for the Windows helper).
+// Send tabs to the countdown page. With the Windows helper installed, Chrome's URLBlocklist policy
+// stops a blocked site before its request starts, so the redirect rule never fires and Chrome shows
+// its own "This page is blocked" page. The tab's URL still changes to the site, so catch it here.
+// Also keeps users away from chrome://extensions (backup for the helper).
 chrome.tabs.onUpdated.addListener(async (tabId, info, tab) => {
   const url = info.url || tab.pendingUrl || "";
-  if (!/^chrome:\/\/extensions\b/i.test(url)) return;
+  const isExtensions = /^chrome:\/\/extensions\b/i.test(url);
+  if (!isExtensions && !/^https?:/i.test(url)) return;
   const { session } = await getState();
   if (!isLocked(session)) return;
-  chrome.tabs.update(tabId, { url: chrome.runtime.getURL(BLOCKED_PAGE + "?reason=extensions") })
-    .catch(() => chrome.tabs.remove(tabId).catch(() => {}));
+  if (isExtensions) {
+    chrome.tabs.update(tabId, { url: chrome.runtime.getURL(BLOCKED_PAGE + "?reason=extensions") })
+      .catch(() => chrome.tabs.remove(tabId).catch(() => {}));
+  } else if (isBlockedUrl(url, session.sites)) {
+    chrome.tabs.update(tabId, { url: blockedUrl(url) }).catch(() => {});
+  }
 });
 
 async function boot() {
