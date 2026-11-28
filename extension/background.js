@@ -12,14 +12,21 @@ const BLOCKED_PAGE = "/blocked/blocked.html";
 
 // ---------- blocking rules ----------
 
+/** Blocked-page URL; `url` must stay the last param (the blocked page reads everything after it). */
+function blockedUrl(original) {
+  return chrome.runtime.getURL(BLOCKED_PAGE) + "?url=" + original;
+}
+
 async function applyRules(sites) {
   const removeRuleIds = (await chrome.declarativeNetRequest.getDynamicRules()).map((r) => r.id);
   const addRules = sites.length ? [
     {
       id: RULE_PAGE,
       priority: 1,
-      action: { type: "redirect", redirect: { extensionPath: BLOCKED_PAGE } },
-      condition: { requestDomains: sites, resourceTypes: ["main_frame"] },
+      // Pass the original URL along (as the last query param, unencoded) so the blocked page
+      // can send you back once the session ends.
+      action: { type: "redirect", redirect: { regexSubstitution: blockedUrl("\\0") } },
+      condition: { regexFilter: "^https?://.*$", requestDomains: sites, resourceTypes: ["main_frame"] },
     },
     {
       id: RULE_FRAME,
@@ -38,7 +45,7 @@ async function redirectOpenTabs(sites) {
     let host;
     try { host = new URL(tab.url || "").hostname; } catch { continue; }
     if (sites.some((s) => host === s || host.endsWith("." + s))) {
-      chrome.tabs.update(tab.id, { url: chrome.runtime.getURL(BLOCKED_PAGE) }).catch(() => {});
+      chrome.tabs.update(tab.id, { url: blockedUrl(tab.url) }).catch(() => {});
     }
   }
 }
