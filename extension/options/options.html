@@ -50,9 +50,18 @@
 
     <section class="card">
       <h2>Blocked sites</h2>
-      <p class="muted">These sites are blocked while a study session is running. Subdomains are included.</p>
+      <p class="muted">Keep separate lists for studying, work and anything else. A session blocks the sites in the list you pick. Subdomains are included.</p>
+      <div class="list-tabs">
+        <div id="listTabs" class="chips" role="group" aria-label="Lists"></div>
+        <button id="newList" class="link" type="button">+ New list</button>
+      </div>
+      <div class="list-head">
+        <input id="listName" type="text" aria-label="List name" maxlength="40" autocomplete="off">
+        <button id="deleteList" type="button">Delete list</button>
+      </div>
+      <p id="listHint" class="muted small hidden"></p>
       <div id="lockNotice" class="notice hidden">
-        A session is running. You can add sites now, but you can't remove any until it ends.
+        A session is blocking this list. You can add sites now, but you can't remove any until it ends.
       </div>
       <form id="addForm">
         <input id="siteInput" type="text" placeholder="e.g. youtube.com" aria-label="Site to block" autocomplete="off">
@@ -61,6 +70,32 @@
       <p id="formError" class="error hidden" role="alert"></p>
       <ul id="siteList"></ul>
       <p id="emptyList" class="muted hidden">No sites yet. Add one above.</p>
+    </section>
+
+    <section class="card">
+      <h2>Schedule</h2>
+      <p class="muted">Set study times like alarms. At the start time the list is blocked until the end time, and the session can't be stopped early. Chrome needs to be open; if it's opened partway through, the block starts then.</p>
+      <ul id="scheduleList"></ul>
+      <p id="scheduleEmpty" class="muted">No study times scheduled yet.</p>
+
+      <form id="scheduleForm" class="schedule-form">
+        <h3 id="scheduleFormTitle">Add a study time</h3>
+        <div class="schedule-fields">
+          <label>Start <input id="schedStart" type="time" required></label>
+          <label>End <input id="schedEnd" type="time" required></label>
+          <label id="schedListField" class="hidden">List <select id="schedList"></select></label>
+        </div>
+        <div>
+          <span class="field-label" id="repeatLabel">Repeat</span>
+          <div id="schedDays" class="chips" role="group" aria-labelledby="repeatLabel"></div>
+          <p class="muted small">No days picked means it runs once, then switches off.</p>
+        </div>
+        <p id="schedError" class="error hidden" role="alert"></p>
+        <div class="schedule-actions">
+          <button id="schedCancel" type="button" class="hidden">Cancel</button>
+          <button id="schedSubmit" class="primary" type="submit">Add</button>
+        </div>
+      </form>
     </section>
   </main>
   <script type="module" src="options.js"></script>

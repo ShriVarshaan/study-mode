@@ -1,12 +1,14 @@
 // Study Mode service worker: owns the session lifecycle and the blocking rules.
-import { getState, setSites, setSession, appendHistory, isLocked } from "./lib/storage.js";
+import { getState, migrate, setLists, setSchedules, setSession, appendHistory, isLocked, sessionListIds } from "./lib/storage.js";
 import { mergeSites } from "./lib/sites.js";
 import { isValidEnd } from "./lib/time.js";
+import { takeDue, mergeIntoSession } from "./lib/schedule.js";
 
 const RULE_PAGE = 1;   // redirect top-level navigations to the blocked page
 const RULE_FRAME = 2;  // block embedded frames from blocked sites
 const ALARM_END = "session-end";
 const ALARM_HEARTBEAT = "heartbeat";
+const ALARM_SCHEDULE = "schedule";
 const BLOCKED_PAGE = "/blocked/blocked.html";
 
 // ---------- blocking rules ----------
@@ -63,7 +65,7 @@ function sync() {
 
 async function doSync() {
   const now = Date.now();
-  const { session } = await getState();
+  let { session } = await getState();
 
   if (session && now >= session.end) {
     await appendHistory({ start: session.start, end: session.end });
@@ -71,24 +73,61 @@ async function doSync() {
     await chrome.alarms.clear(ALARM_END);
     await applyRules([]);
     await onSessionEnded(session);
-    return;
+    session = null;
   }
+
+  session = await runDueSchedules(session, now);
 
   if (isLocked(session, now)) {
-    const before = (await chrome.declarativeNetRequest.getDynamicRules()).length;
-    await applyRules(session.sites);
-    if (!(await chrome.alarms.get(ALARM_END))) chrome.alarms.create(ALARM_END, { when: session.end });
-    if (before === 0) await redirectOpenTabs(session.sites);
+    const before = await blockedByRules();
+    const added = session.sites.filter((s) => !before.includes(s));
+    if (added.length || before.length !== session.sites.length) {
+      await applyRules(session.sites);
+      await redirectOpenTabs(added);
+    }
+    const alarm = await chrome.alarms.get(ALARM_END);
+    if (alarm?.scheduledTime !== session.end) chrome.alarms.create(ALARM_END, { when: session.end });
     await onSessionLocked(session);
-    return;
+  } else {
+    await applyRules([]);
+    // The helper still says locked although its end time has passed (e.g. the unlock call failed
+    // or the PC slept through it): ask again. It refuses anything before its own end time.
+    const { helper } = await chrome.storage.local.get("helper");
+    if (helper?.locked && helper.end && now >= helper.end) await callHelper({ cmd: "unlock" });
   }
 
-  // No session.
-  await applyRules([]);
-  // The helper still says locked although its end time has passed (e.g. the unlock call failed
-  // or the PC slept through it): ask again. It refuses anything before its own end time.
-  const { helper } = await chrome.storage.local.get("helper");
-  if (helper?.locked && helper.end && now >= helper.end) await callHelper({ cmd: "unlock" });
+  await armScheduleAlarm();
+}
+
+/** Domains the current redirect rule blocks. */
+async function blockedByRules() {
+  const rules = await chrome.declarativeNetRequest.getDynamicRules();
+  return rules.find((r) => r.id === RULE_PAGE)?.condition?.requestDomains || [];
+}
+
+// ---------- schedules ----------
+// Each schedule stores the epoch ms of its next start. When that moment has passed and the
+// occurrence's end hasn't, its list is blocked until the end (merged into any running session).
+
+async function runDueSchedules(session, now) {
+  const { schedules, lists } = await getState();
+  const { schedules: updated, due, changed } = takeDue(schedules, now);
+  if (changed) await setSchedules(updated);
+  let next = session;
+  for (const { schedule, end } of due) {
+    next = mergeIntoSession(next, lists.find((l) => l.id === schedule.listId), end, now);
+  }
+  if (next !== session) await setSession(next);
+  return next;
+}
+
+async function armScheduleAlarm() {
+  const { schedules } = await getState();
+  const times = schedules.filter((s) => s.enabled && s.next != null).map((s) => s.next);
+  if (!times.length) return chrome.alarms.clear(ALARM_SCHEDULE);
+  const when = Math.min(...times);
+  const alarm = await chrome.alarms.get(ALARM_SCHEDULE);
+  if (alarm?.scheduledTime !== when) chrome.alarms.create(ALARM_SCHEDULE, { when });
 }
 
 // ---------- Windows lock helper (native messaging) ----------
@@ -124,15 +163,18 @@ async function onSessionEnded(_session) {
   await callHelper({ cmd: "unlock" });
 }
 
-/** Start a session now, ending at `end` (epoch ms), which must be later today. */
-async function startSession(end) {
-  const { sites, session } = await getState();
+/** Start a session now with list `listId`, ending at `end` (epoch ms), which must be later today. */
+async function startSession(end, listId) {
+  const { lists, session } = await getState();
   if (session) return { error: "A session is already running." };
-  if (!sites.length) return { error: "Add at least one site to block in Settings first." };
+  const list = lists.length === 1 ? lists[0] : lists.find((l) => l.id === listId);
+  if (!list) return { error: "Pick a list to block." };
+  if (!list.sites.length) return { error: `Add at least one site to "${list.name}" in Settings first.` };
   const now = Date.now();
   if (!isValidEnd(end, now)) return { error: "Pick an end time later today." };
-  const next = { start: now, end, sites };
+  const next = mergeIntoSession(null, list, end, now);
   await setSession(next);
+  await chrome.storage.local.set({ lastListId: list.id });
   chrome.alarms.create(ALARM_END, { when: next.end });
   await sync();
   return { ok: true, session: next };
@@ -142,7 +184,7 @@ async function startSession(end) {
 
 chrome.runtime.onMessage.addListener((msg, _sender, sendResponse) => {
   const handlers = {
-    startSession: () => startSession(Number(msg.end)),
+    startSession: () => startSession(Number(msg.end), msg.listId),
     checkHelper: () => callHelper({ cmd: "ping" }),
   };
   const handler = handlers[msg?.type];
@@ -154,18 +196,38 @@ chrome.runtime.onMessage.addListener((msg, _sender, sendResponse) => {
 // Alarms missed while the computer slept fire on wake; the heartbeat re-checks every minute too.
 chrome.alarms.onAlarm.addListener(() => sync());
 
-// While locked, the site list may only grow: put back anything removed and block anything added.
 chrome.storage.onChanged.addListener(async (changes, area) => {
-  if (area !== "local" || !changes.sites) return;
-  const { sites, session } = await getState();
+  if (area !== "local") return;
+  if (changes.lists) await guardLists(changes.lists.oldValue || [], changes.lists.newValue || []);
+  if (changes.schedules) await sync(); // re-arm the schedule alarm
+});
+
+// While locked, the lists the session is blocking may only grow: put back a removed site or a
+// deleted list, and block anything added to them. Other lists can be edited freely.
+async function guardLists(oldLists, newLists) {
+  const { session } = await getState();
   if (!isLocked(session)) return;
-  const merged = mergeSites(session.sites, sites);
-  if (merged.length !== sites.length) await setSites(merged);
-  if (merged.length !== session.sites.length) {
-    await setSession({ ...session, sites: merged });
+  const ids = sessionListIds(session);
+  const fixed = newLists.slice();
+  let changed = false;
+  for (const id of ids) {
+    const before = oldLists.find((l) => l.id === id);
+    const i = fixed.findIndex((l) => l.id === id);
+    if (i < 0) {
+      if (before) { fixed.push(before); changed = true; }
+      continue;
+    }
+    if (!before) continue;
+    const merged = mergeSites(before.sites, fixed[i].sites);
+    if (merged.length !== fixed[i].sites.length) { fixed[i] = { ...fixed[i], sites: merged }; changed = true; }
+  }
+  if (changed) await setLists(fixed);
+  const sites = mergeSites(session.sites, ...fixed.filter((l) => ids.includes(l.id)).map((l) => l.sites));
+  if (sites.length !== session.sites.length) {
+    await setSession({ ...session, sites });
     await sync();
   }
-});
+}
 
 // Keep users away from chrome://extensions while a session runs (backup for the Windows helper).
 chrome.tabs.onUpdated.addListener(async (tabId, info, tab) => {
@@ -178,6 +240,7 @@ chrome.tabs.onUpdated.addListener(async (tabId, info, tab) => {
 });
 
 async function boot() {
+  await migrate();
   chrome.alarms.create(ALARM_HEARTBEAT, { periodInMinutes: 1 });
   const { session } = await getState();
   if (!isLocked(session)) await callHelper({ cmd: "ping" });
@@ -185,4 +248,4 @@ async function boot() {
 }
 chrome.runtime.onStartup.addListener(boot);
 chrome.runtime.onInstalled.addListener(boot);
-sync();
+migrate().then(sync);

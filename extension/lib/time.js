@@ -4,7 +4,7 @@ export const MINUTE = 60_000;
 export const DAY = 24 * 60 * MINUTE;
 
 /** "HH:MM" -> Date on the same calendar day as `base`. */
-function atTime(base, hhmm) {
+export function atTime(base, hhmm) {
   const m = /^(\d{1,2}):(\d{2})$/.exec(hhmm || "");
   if (!m) return null;
   const h = Number(m[1]), min = Number(m[2]);

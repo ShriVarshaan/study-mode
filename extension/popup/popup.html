@@ -15,6 +15,9 @@
   <!-- No session: pick an end time (sessions always start now) -->
   <form id="startForm" class="hidden">
     <div class="times">
+      <label id="listField" class="hidden">List
+        <select id="listSelect" aria-label="List to block"></select>
+      </label>
       <label>End
         <input id="endTime" type="time" required>
       </label>
@@ -30,6 +33,7 @@
       </div>
     </div>
     <p class="muted small">You won't be able to stop a session once it starts.</p>
+    <p id="nextScheduled" class="muted small hidden"></p>
   </form>
 
   <!-- Scheduled or running -->
