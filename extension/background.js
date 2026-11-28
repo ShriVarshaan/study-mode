@@ -82,9 +82,38 @@ async function doSync() {
   }
 }
 
-// Hooks for the Windows lock helper (filled in by the native-host commit).
-async function onSessionLocked(_session) {}
-async function onSessionEnded(_session) {}
+// ---------- Windows lock helper (native messaging) ----------
+// The helper puts the blocked sites and chrome://extensions into Chrome's URLBlocklist policy,
+// so the block holds even if this extension is removed or switched off. See native-host/.
+
+const HOST = "com.studymode.lock";
+const RELOCK_EVERY = 5 * 60_000;
+let lastLock = { key: "", at: 0 };
+
+async function callHelper(msg) {
+  try {
+    const res = await chrome.runtime.sendNativeMessage(HOST, msg);
+    await chrome.storage.local.set({ helper: { installed: true, locked: !!res?.locked, error: res?.ok ? null : res?.error || null, checkedAt: Date.now() } });
+    return res;
+  } catch (e) {
+    const error = String(e?.message || e);
+    const installed = !/not found|forbidden/i.test(error);
+    await chrome.storage.local.set({ helper: { installed, locked: false, error, checkedAt: Date.now() } });
+    return { ok: false, error };
+  }
+}
+
+async function onSessionLocked(session) {
+  const key = `${session.end}|${session.sites.join(",")}`;
+  if (key === lastLock.key && Date.now() - lastLock.at < RELOCK_EVERY) return;
+  const res = await callHelper({ cmd: "lock", end: session.end, sites: session.sites });
+  if (res?.ok) lastLock = { key, at: Date.now() };
+}
+
+async function onSessionEnded(_session) {
+  lastLock = { key: "", at: 0 };
+  await callHelper({ cmd: "unlock" });
+}
 
 async function startSession(startHHMM, endHHMM) {
   const { sites, session } = await getState();
@@ -118,6 +147,7 @@ chrome.runtime.onMessage.addListener((msg, _sender, sendResponse) => {
   const handlers = {
     startSession: () => startSession(msg.start, msg.end),
     cancelScheduled: () => cancelScheduled(),
+    checkHelper: () => callHelper({ cmd: "ping" }),
   };
   const handler = handlers[msg?.type];
   if (!handler) return false;
@@ -150,8 +180,10 @@ chrome.tabs.onUpdated.addListener(async (tabId, info, tab) => {
     .catch(() => chrome.tabs.remove(tabId).catch(() => {}));
 });
 
-function boot() {
+async function boot() {
   chrome.alarms.create(ALARM_HEARTBEAT, { periodInMinutes: 1 });
+  const { session } = await getState();
+  if (!isLocked(session)) await callHelper({ cmd: "ping" });
   return sync();
 }
 chrome.runtime.onStartup.addListener(boot);

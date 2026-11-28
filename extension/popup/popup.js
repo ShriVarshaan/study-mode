@@ -62,6 +62,16 @@ async function render() {
       return li;
     }));
   }
+  const { helper } = await chrome.storage.local.get("helper");
+  const notice = $("helperNotice");
+  if (helper && !helper.installed) {
+    notice.textContent = "Lock helper not installed: Study Mode can still be switched off from Chrome's menu. Run native-host\\install.ps1 as administrator for a full lock (see README).";
+  } else if (helper?.error && session) {
+    notice.textContent = `Lock helper problem: ${helper.error}`;
+  } else {
+    notice.textContent = "";
+  }
+  notice.classList.toggle("hidden", !notice.textContent);
   tick();
 }
 
@@ -80,3 +90,4 @@ function tick() {
 chrome.storage.onChanged.addListener((_c, area) => area === "local" && render());
 setInterval(tick, 1000);
 render();
+chrome.runtime.sendMessage({ type: "checkHelper" }).catch(() => {});
