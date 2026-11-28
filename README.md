@@ -2,8 +2,9 @@
 
 A Chrome extension that blocks distracting sites during study sessions you schedule, and tracks how long you study each day.
 
-- **Block list.** Choose which sites to block in Settings. Subdomains are blocked too.
-- **Sessions until a time of day.** Pick an end time later today in the popup and confirm. The session starts right away and there is no stop button. You can add sites during a session but you can't remove any.
+- **Block lists.** Choose which sites to block in Settings, and keep separate lists (Study, Work, ...). Subdomains are blocked too.
+- **Sessions until a time of day.** Pick an end time later today in the popup and confirm. If you have more than one list, pick which one to block. The session starts right away and there is no stop button. You can add sites to the blocked list during a session but you can't remove any.
+- **Scheduled study times.** Under the block lists in Settings, add study times the way you'd set an alarm: a start and end time, the days it repeats (or none, to run once), and the list to block. Each can be switched on and off. A study time that starts while another session is running joins it: the block only ever gets longer or covers more sites.
 - **Lock.** With the Windows helper installed, the block is enforced by Chrome policy. Disabling or removing the extension doesn't lift it, and `chrome://extensions` can't be opened until the session ends.
 - **Stats.** Today, last 7 days, current streak, a minutes-per-day bar chart, and a GitHub-style heatmap of the days you studied over the past year.
 - **Private.** Everything is stored on your device (`chrome.storage.local`, plus a registry key and a state file for the helper). There's no account, no server and no network requests.
@@ -74,9 +75,9 @@ npm run icons # regenerate extension/icons/*.png
 extension/
   manifest.json        MV3 manifest (fixed key → stable extension ID)
   background.js        session lifecycle, blocking rules, alarms, helper bridge
-  lib/                 storage, time and site helpers (time/site ones are pure + tested)
-  popup/               start/end time picker and countdown
-  options/             blocked-sites editor and stats (charts.js draws the SVG charts)
+  lib/                 storage, time, site and schedule helpers (all but storage are pure + tested)
+  popup/               list and end time picker, countdown
+  options/             block lists, scheduled study times and stats (charts.js draws the SVG charts)
   blocked/             page shown in place of a blocked site
 native-host/
   install.ps1          one-time admin install
