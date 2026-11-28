@@ -1,0 +1,9 @@
+{
+  "name": "study-mode",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "test": "node --test tests/",
+    "icons": "node tools/make-icons.cjs"
+  }
+}

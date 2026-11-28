@@ -1,4 +1,4 @@
-// Generates extension/icons/*.png with no dependencies. Run: node tools/make-icons.js
+// Generates extension/icons/*.png with no dependencies. Run: node tools/make-icons.cjs
 const fs = require("fs");
 const path = require("path");
 const zlib = require("zlib");

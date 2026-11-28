@@ -1,5 +1,39 @@
 <!doctype html>
 <html lang="en">
-<head><meta charset="utf-8"><title>Study Mode</title></head>
-<body><h1>Study Mode</h1></body>
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Study Mode: Settings &amp; Stats</title>
+  <link rel="stylesheet" href="../shared.css">
+  <link rel="stylesheet" href="options.css">
+</head>
+<body>
+  <main>
+    <header>
+      <h1>Study Mode</h1>
+      <p class="muted">Everything here is stored on this device only.</p>
+    </header>
+
+    <section id="stats" class="card">
+      <h2>Your study time</h2>
+      <p class="muted">Coming soon.</p>
+    </section>
+
+    <section class="card">
+      <h2>Blocked sites</h2>
+      <p class="muted">These sites are blocked while a study session is running. Subdomains are included.</p>
+      <div id="lockNotice" class="notice hidden">
+        A session is running. You can add sites now, but you can't remove any until it ends.
+      </div>
+      <form id="addForm">
+        <input id="siteInput" type="text" placeholder="e.g. youtube.com" aria-label="Site to block" autocomplete="off">
+        <button class="primary" type="submit">Add</button>
+      </form>
+      <p id="formError" class="error hidden" role="alert"></p>
+      <ul id="siteList"></ul>
+      <p id="emptyList" class="muted hidden">No sites yet. Add one above.</p>
+    </section>
+  </main>
+  <script type="module" src="options.js"></script>
+</body>
 </html>
