@@ -19,7 +19,8 @@ function atTime(base, hhmm) {
  * Turn the popup's start/end "HH:MM" strings into epoch ms.
  * - A start time within the last minute (or the current minute) means "now".
  * - A start time further in the past means that time tomorrow.
- * - An end time at or before the start rolls over to the next day.
+ * - An end time before the start rolls over to the next day (overnight session).
+ * - An end time equal to the start is rejected: it would silently mean a 24-hour session.
  * Returns { start, end } or { error }.
  */
 export function resolveSession(startHHMM, endHHMM, now = Date.now()) {
@@ -30,6 +31,9 @@ export function resolveSession(startHHMM, endHHMM, now = Date.now()) {
 
   const end = atTime(start, endHHMM);
   if (!end) return { error: "Pick an end time." };
+  if (end.getHours() === start.getHours() && end.getMinutes() === start.getMinutes()) {
+    return { error: "The end time is the same as the start time." };
+  }
   while (end.getTime() <= startMs) end.setDate(end.getDate() + 1);
   const endMs = end.getTime();
 

@@ -66,6 +66,9 @@ async function render() {
   const notice = $("helperNotice");
   if (helper && !helper.installed) {
     notice.textContent = "Lock helper not installed: Study Mode can still be switched off from Chrome's menu. Run native-host\\install.ps1 as administrator for a full lock (see README).";
+  } else if (!session && helper?.locked && helper.end > Date.now()) {
+    // The helper still holds a lock the extension doesn't know about (e.g. its storage was reset).
+    notice.textContent = `Your sites stay blocked by the lock helper until ${clock(helper.end)} ${dayWord(helper.end)}.`;
   } else if (helper?.error && session) {
     notice.textContent = `Lock helper problem: ${helper.error}`;
   } else {

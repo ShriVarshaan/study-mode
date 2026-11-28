@@ -100,7 +100,7 @@ let lastLock = { key: "", at: 0 };
 async function callHelper(msg) {
   try {
     const res = await chrome.runtime.sendNativeMessage(HOST, msg);
-    await chrome.storage.local.set({ helper: { installed: true, locked: !!res?.locked, error: res?.ok ? null : res?.error || null, checkedAt: Date.now() } });
+    await chrome.storage.local.set({ helper: { installed: true, locked: !!res?.locked, end: res?.locked ? res.end : null, error: res?.ok ? null : res?.error || null, checkedAt: Date.now() } });
     return res;
   } catch (e) {
     const error = String(e?.message || e);

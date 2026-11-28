@@ -32,6 +32,12 @@ test("resolveSession: overnight session", () => {
   assert.equal(r.end, at(2026, 11, 29, 1, 30));
 });
 
+test("resolveSession: end equal to start is an error, not a 24h session", () => {
+  const now = at(2026, 11, 28, 10, 58, 53);
+  assert.ok(resolveSession("10:58", "10:58", now).error);
+  assert.ok(resolveSession("08:00", "08:00", now).error);
+});
+
 test("resolveSession: bad input", () => {
   assert.ok(resolveSession("", "10:00").error);
   assert.ok(resolveSession("10:00", "nope").error);
