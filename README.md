@@ -22,7 +22,7 @@ The extension's ID is always `ocbphdcahkadnijgmlncceaklpdjjpkk` because the mani
 
 Without the helper, the extension still blocks sites, but it can be switched off from Chrome's menu. To make sessions impossible to quit early:
 
-1. Open PowerShell with **Run as administrator**.
+1. Open PowerShell (it asks for administrator rights itself).
 2. Run:
    ```powershell
    powershell -ExecutionPolicy Bypass -File "C:\path\to\study-mode\native-host\install.ps1"

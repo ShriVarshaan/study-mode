@@ -13,13 +13,31 @@ param(
 )
 $ErrorActionPreference = 'Stop'
 
-$principal = New-Object Security.Principal.WindowsPrincipal([Security.Principal.WindowsIdentity]::GetCurrent())
-if (-not $principal.IsInRole([Security.Principal.WindowsBuiltInRole]::Administrator)) {
-  Write-Error 'Run this script from PowerShell opened with "Run as administrator".'
+function Test-Account([string]$name) {
+  if (-not $name) { return $false }
+  try {
+    (New-Object Security.Principal.NTAccount($name)).Translate([Security.Principal.SecurityIdentifier]) | Out-Null
+    return $true
+  } catch { return $false }
 }
 
+# Resolve the Chrome user before elevating, while we still know who ran the script.
 if (-not $User) { $User = (Get-CimInstance Win32_ComputerSystem).UserName }
 if (-not $User) { $User = "$env:USERDOMAIN\$env:USERNAME" }
+if (-not (Test-Account $User)) {
+  Write-Error "'$User' is not a Windows account on this PC. Run the script without -User, or pass e.g. -User `"$env:COMPUTERNAME\yourname`"."
+}
+
+# Not elevated? Relaunch this script as administrator (Windows shows a UAC prompt).
+$principal = New-Object Security.Principal.WindowsPrincipal([Security.Principal.WindowsIdentity]::GetCurrent())
+if (-not $principal.IsInRole([Security.Principal.WindowsBuiltInRole]::Administrator)) {
+  Write-Host 'Asking Windows for administrator rights...'
+  Start-Process powershell.exe -Verb RunAs -ArgumentList @(
+    '-NoExit', '-NoProfile', '-ExecutionPolicy', 'Bypass', '-File', "`"$PSCommandPath`"", '-User', "`"$User`""
+  )
+  exit
+}
+
 Write-Host "Installing Study Mode helper for $User"
 
 $src = $PSScriptRoot
