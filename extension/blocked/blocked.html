@@ -1,5 +1,19 @@
 <!doctype html>
 <html lang="en">
-<head><meta charset="utf-8"><title>Study Mode</title></head>
-<body><h1>Study Mode</h1></body>
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Blocked: Study Mode</title>
+  <link rel="stylesheet" href="../shared.css">
+  <link rel="stylesheet" href="blocked.css">
+</head>
+<body>
+  <main>
+    <p class="label">Study Mode</p>
+    <h1 id="headline">This site is blocked while you study.</h1>
+    <p id="countdown" class="countdown" aria-live="polite"></p>
+    <p id="until" class="muted"></p>
+  </main>
+  <script type="module" src="blocked.js"></script>
+</body>
 </html>

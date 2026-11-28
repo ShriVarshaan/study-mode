@@ -1,5 +1,51 @@
 <!doctype html>
 <html lang="en">
-<head><meta charset="utf-8"><title>Study Mode</title></head>
-<body><h1>Study Mode</h1></body>
+<head>
+  <meta charset="utf-8">
+  <title>Study Mode</title>
+  <link rel="stylesheet" href="../shared.css">
+  <link rel="stylesheet" href="popup.css">
+</head>
+<body>
+  <header>
+    <h1>Study Mode</h1>
+    <button id="openSettings" class="link" type="button">Settings &amp; stats</button>
+  </header>
+
+  <!-- No session: pick times -->
+  <form id="startForm" class="hidden">
+    <div class="times">
+      <label>Start
+        <input id="startTime" type="time" required>
+      </label>
+      <label>End
+        <input id="endTime" type="time" required>
+      </label>
+    </div>
+    <p id="summary" class="muted small"></p>
+    <p id="error" class="error hidden" role="alert"></p>
+    <button class="primary wide" type="submit">Start studying</button>
+    <p class="muted small">You won't be able to stop a session once it starts.</p>
+  </form>
+
+  <!-- Scheduled or running -->
+  <section id="sessionView" class="hidden">
+    <p id="sessionLabel" class="label"></p>
+    <p id="countdown" class="countdown" aria-live="polite"></p>
+    <p id="sessionRange" class="muted small"></p>
+    <details>
+      <summary id="siteCount"></summary>
+      <ul id="siteList"></ul>
+    </details>
+    <button id="cancelBtn" class="wide hidden" type="button">Cancel scheduled session</button>
+  </section>
+
+  <div id="helperNotice" class="notice hidden"></div>
+
+  <footer>
+    <span class="muted small">Today</span>
+    <strong id="today">0m</strong>
+  </footer>
+  <script type="module" src="popup.js"></script>
+</body>
 </html>
