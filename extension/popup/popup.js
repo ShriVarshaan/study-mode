@@ -17,7 +17,7 @@ endInput.value = hhmm(new Date(now.getTime() + 60 * 60_000));
 function updateSummary() {
   const r = resolveSession(startInput.value, endInput.value);
   $("summary").textContent = r.error ? "" :
-    `${formatMinutes((r.end - r.start) / 60_000)}, ${r.start <= Date.now() + 1000 ? "starting now" : `from ${clock(r.start)} ${dayWord(r.start)}`} until ${clock(r.end)} ${dayWord(r.end)}.`;
+    `${formatMinutes(Math.ceil((r.end - r.start) / 60_000 - 0.01))}, ${r.start <= Date.now() + 1000 ? "starting now" : `from ${clock(r.start)} ${dayWord(r.start)}`} until ${clock(r.end)} ${dayWord(r.end)}.`;
 }
 startInput.addEventListener("input", updateSummary);
 endInput.addEventListener("input", updateSummary);
