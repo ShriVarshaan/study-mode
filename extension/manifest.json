@@ -4,7 +4,7 @@
   "version": "1.0.0",
   "description": "Block distracting sites during study sessions and track how long you study. Everything stays on your device.",
   "key": "MIIBIjANBgkqhkiG9w0BAQEFAAOCAQ8AMIIBCgKCAQEA1p6KRmGr3H4A2XVH+WbF9i2McQ3DnnpPPsCMORNXvo9VW1DGmyA/uqrRWrVp7UsHrmqLiG8C+rnd7P+0RFJABQtlPCF/sHnhM5lhlAaRQ2mKw+6H6D/ohEIoRDimynKicwBUSREJAwQChp/yhqTDBfRskGjhHBe/UUSs1KfHEz74UKn4vm0l+Bgc/SLahfWsBzB8CInRTrsJLtmYVogOi0IRdK6AHTmLcG/719EsqMK4L4LXbw7yRwwzHg7yqlQ4Foui0fVSD038bpD4QEl5t8mBsGD5oHk/Yxw9fQ415j2n5cBjN8brPFFO7lUQR7BU7f1bPj0f4lALlBmsUfXaVwIDAQAB",
-  "permissions": ["storage", "alarms", "declarativeNetRequest", "tabs", "nativeMessaging"],
+  "permissions": ["storage", "alarms", "declarativeNetRequest", "tabs", "webNavigation", "nativeMessaging"],
   "host_permissions": ["<all_urls>"],
   "background": { "service_worker": "background.js", "type": "module" },
   "action": {

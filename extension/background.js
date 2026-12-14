@@ -252,6 +252,26 @@ chrome.tabs.onUpdated.addListener(async (tabId, info, tab) => {
   }
 });
 
+// Chrome's own block page. onUpdated misses it when the URL doesn't change (a reload, or retrying
+// the same site), so catch the navigation error itself.
+const retried = new Set();
+chrome.webNavigation.onErrorOccurred.addListener(async (d) => {
+  if (d.frameId !== 0 || d.error !== "net::ERR_BLOCKED_BY_ADMINISTRATOR") return;
+  const { session } = await getState();
+  if (isLocked(session)) {
+    if (isBlockedUrl(d.url, session.sites)) chrome.tabs.update(d.tabId, { url: blockedUrl(d.url) }).catch(() => {});
+    return;
+  }
+  // No session, yet Chrome still blocks the site: the policy outlived the session (a failed unlock, or
+  // Chrome hadn't re-read its policy yet). Ask the helper to unlock, which also makes Chrome re-read
+  // policy, then retry the page once. Sites blocked by someone else's policy stay blocked.
+  const key = `${d.tabId}|${d.url}`;
+  if (retried.has(key)) return;
+  retried.add(key);
+  const res = await callHelper({ cmd: "unlock" });
+  if (res?.ok && !res.locked) setTimeout(() => chrome.tabs.reload(d.tabId).catch(() => {}), 3000);
+});
+
 async function boot() {
   await migrate();
   chrome.alarms.create(ALARM_HEARTBEAT, { periodInMinutes: 1 });

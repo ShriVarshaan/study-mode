@@ -48,6 +48,23 @@ function Set-BlocklistEntries([string[]]$ours, [string[]]$previouslyOurs) {
   }
 }
 
+# Chrome doesn't watch the policy registry keys. It reloads policy when Windows signals a Group Policy
+# refresh, and otherwise only every 15 minutes, so without this a lifted block stays in force (and a new
+# one takes a while to start). Ask Windows to refresh policy, which makes Chrome re-read it now.
+function Request-PolicyRefresh {
+  try {
+    if (-not ('StudyMode.GroupPolicy' -as [type])) {
+      Add-Type -Namespace StudyMode -Name GroupPolicy -MemberDefinition @'
+[System.Runtime.InteropServices.DllImport("userenv.dll", SetLastError = true)]
+public static extern bool RefreshPolicyEx(bool bMachine, uint dwOptions);
+'@
+    }
+    # User refresh is always allowed and wakes Chrome's loader, which re-reads machine policy too.
+    [void][StudyMode.GroupPolicy]::RefreshPolicyEx($false, 1)  # 1 = RP_FORCE
+    [void][StudyMode.GroupPolicy]::RefreshPolicyEx($true, 1)
+  } catch { }
+}
+
 function Register-UnlockTask([int64]$endMs) {
   $at = [DateTimeOffset]::FromUnixTimeMilliseconds($endMs + 5000).LocalDateTime
   $script = Join-Path $Script:InstallDir 'unlock.ps1'
@@ -89,6 +106,7 @@ function Invoke-Lock([int64]$endMs, [string[]]$sites) {
   Set-BlocklistEntries -ours (@($clean) + $Script:AlwaysBlock) -previouslyOurs $prevSites
   Save-LockState @{ end = $endMs; sites = $clean }
   Register-UnlockTask $endMs
+  Request-PolicyRefresh
   return @{ ok = $true; locked = $true; end = $endMs; sites = $clean }
 }
 
@@ -102,6 +120,7 @@ function Invoke-Unlock {
   Set-BlocklistEntries -ours @() -previouslyOurs $state.sites
   Remove-Item -Path $Script:StateFile -Force
   Unregister-UnlockTask
+  Request-PolicyRefresh
   return @{ ok = $true; locked = $false }
 }
 

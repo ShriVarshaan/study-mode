@@ -47,7 +47,7 @@ To remove the helper, run `C:\Program Files\StudyMode\uninstall.ps1` as administ
 2. Clicking **Start studying** shows how long your sites will be blocked and until when. Nothing is blocked until you click **Confirm**.
 3. The extension adds `declarativeNetRequest` rules that redirect blocked sites to a countdown page, and redirects any tabs that already have them open.
 4. If the helper is installed, the extension asks it to lock. The helper writes your sites plus `chrome://extensions` into Chrome's `URLBlocklist` policy, then registers a **StudyMode Unlock** scheduled task.
-5. At the end time the extension removes its rules and saves the session to your history, and the scheduled task removes the policy entries.
+5. At the end time the extension removes its rules and saves the session to your history, and the scheduled task removes the policy entries. After each change the helper asks Windows for a policy refresh. Without it, Chrome only re-reads its policy every 15 minutes, and a finished session's sites stay on "This page is blocked".
 
 Sessions follow the clock, not time spent at the computer. If you close the laptop or quit Chrome and come back before the end time, your sites are still blocked. If you come back after it, they're unblocked: Chrome's missed alarms fire on wake, and the helper's task runs on wake, at logon and when you unlock Windows.
 
